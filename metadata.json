@@ -1,0 +1,6 @@
+{
+  "name": "CSstablePool — Inkchain Fixed-Rate Pool Console",
+  "description": "Create, configure, fund liquidity, and execute fixed-rate swaps on CSstablePool EIP-1167 minimal proxy clones deployed on Inkchain.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

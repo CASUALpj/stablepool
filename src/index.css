@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-paper: #f6f5f1;
+  --color-paper-soft: #faf9f6;
+  --color-ink: #141414;
+  --color-ink-muted: #5c5951;
+  --color-ink-subtle: #858178;
+  --color-hairline: #e2dfd7;
+  --color-hairline-strong: #cdc9be;
+  --color-accent: #3b38f5;
+  --color-accent-hover: #2d2ad4;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    outline-color: var(--color-accent);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.ink-grid-bg {
+  background-image:
+    radial-gradient(#d5d1c7 0.8px, transparent 0.8px);
+  background-size: 20px 20px;
+}
