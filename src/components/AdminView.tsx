@@ -8,9 +8,13 @@ import {
   InkNetwork,
   PoolSnapshot,
   TokenMeta,
+  ZERO_ADDRESS,
   extractErrorMessage,
   fetchTokenMeta,
+  formatDecimalInput,
   formatDuration,
+  formatIntegerInput,
+  formatIntegerWithCommas,
   formatRawAmount,
   getReadProvider,
   humanRateToRawRate,
@@ -18,6 +22,7 @@ import {
   rawRateToHumanRate,
   safeParseUnits,
   shortenAddress,
+  stripCommas,
 } from '../lib/contracts';
 
 interface AdminViewProps {
@@ -64,12 +69,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [updateMinReserve, setUpdateMinReserve] = useState('');
 
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [showRevokeConfirm, setShowRevokeConfirm] = useState(false);
+  const [revokeAck, setRevokeAck] = useState(false);
 
   useEffect(() => {
     if (!pool) return;
-    setFeeInput(String(pool.feeBps));
-    setMinIntervalInput(String(pool.minUpdateInterval));
-    setMaxChangeInput(String(pool.maxRateChangeBps));
+    setFeeInput(formatIntegerWithCommas(pool.feeBps));
+    setMinIntervalInput(formatIntegerWithCommas(pool.minUpdateInterval));
+    setMaxChangeInput(formatIntegerWithCommas(pool.maxRateChangeBps));
+    setShowRevokeConfirm(false);
+    setRevokeAck(false);
     if (!manageTokAddr && pool.comparativeTokens.length > 0) {
       setManageTokAddr(pool.comparativeTokens[0].meta.address);
     }
@@ -112,7 +121,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
   }
 
   const wrongNetwork = Boolean(walletAddress && chainId !== null && chainId !== network.chainId);
-  const isAdmin = Boolean(walletAddress && isSameAddress(walletAddress, pool.admin));
+  const isRevoked = isSameAddress(pool.admin, ZERO_ADDRESS);
+  const isAdmin = Boolean(walletAddress && !isRevoked && isSameAddress(walletAddress, pool.admin));
   const managedToken =
     pool.comparativeTokens.find((t) => t.meta.address.toLowerCase() === manageTokAddr.toLowerCase()) ||
     pool.comparativeTokens[0] ||
@@ -169,11 +179,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
         <div className="lg:col-span-7 flex flex-col justify-between gap-4">
           <div className="space-y-2">
             <p className="text-xs font-mono text-[#5C5951]">
-              Pool {shortenAddress(pool.address)} · Admin {shortenAddress(pool.admin)}
+              Pool {shortenAddress(pool.address)} · Admin{' '}
+              {isRevoked ? 'Revoked (Immutable)' : shortenAddress(pool.admin)}
             </p>
             <h1 className="text-2xl font-bold tracking-tight text-[#141414]">Pool Administration</h1>
             <p className="text-sm text-[#5C5951]">
-              {isAdmin
+              {isRevoked
+                ? 'Ownership has been permanently revoked (admin is address(0)). Fees, rates, reserves, and pause state can no longer be changed.'
+                : isAdmin
                 ? 'Your connected wallet matches this pool admin. Changes write directly to Inkchain.'
                 : walletAddress
                 ? `Connected wallet is not the admin (${shortenAddress(pool.admin)}). Transactions will revert unless called by the admin.`
@@ -204,7 +217,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <span>{pool.paused ? 'Resume Pool Swaps' : 'Pause Pool Swaps'}</span>
             </button>
             <span className="text-xs font-mono text-[#5C5951] tabular-nums">
-              Fee: {pool.feeBps} bps · Interval: {formatDuration(pool.minUpdateInterval)} · Max change:{' '}
+              Fee: {formatIntegerWithCommas(pool.feeBps)} bps · Interval: {formatDuration(pool.minUpdateInterval)} · Max change:{' '}
               {pool.maxRateChangeBps > 0 ? `${(pool.maxRateChangeBps / 100).toFixed(2)}%` : 'Disabled'}
             </span>
           </div>
@@ -223,15 +236,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
             <div className="flex items-end gap-3">
               <div className="flex-1 space-y-1.5">
                 <label htmlFor="admin-fee-bps" className="block text-xs font-medium text-[#5C5951]">
-                  Fee in basis points (max 1000 = 10%)
+                  Fee in basis points (max 1,000 = 10%)
                 </label>
                 <input
                   id="admin-fee-bps"
-                  type="number"
-                  min={0}
-                  max={1000}
+                  type="text"
+                  inputMode="numeric"
                   value={feeInput}
-                  onChange={(e) => setFeeInput(e.target.value)}
+                  onChange={(e) => setFeeInput(formatIntegerInput(e.target.value))}
+                  placeholder="30"
                   className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAF9F6] border border-[#E2DFD7] rounded-lg focus:bg-white focus:border-[#3B38F5]"
                 />
               </div>
@@ -239,8 +252,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 type="button"
                 disabled={busyKey !== null}
                 onClick={() => {
-                  const val = Math.max(0, Math.min(1000, Math.floor(Number(feeInput || 0))));
-                  runAdminTx('fee', `setFee(${val})`, (c) => c.setFee(val));
+                  const val = Math.max(0, Math.min(1000, Math.floor(Number(stripCommas(feeInput) || 0))));
+                  runAdminTx('fee', `setFee(${formatIntegerWithCommas(val)})`, (c) => c.setFee(val));
                 }}
                 className="px-4 py-2 text-sm font-medium text-white bg-[#3B38F5] hover:bg-[#2D2AD4] rounded-lg whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
@@ -261,10 +274,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </label>
                 <input
                   id="admin-min-interval"
-                  type="number"
-                  min={0}
+                  type="text"
+                  inputMode="numeric"
                   value={minIntervalInput}
-                  onChange={(e) => setMinIntervalInput(e.target.value)}
+                  onChange={(e) => setMinIntervalInput(formatIntegerInput(e.target.value))}
+                  placeholder="0"
                   className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAF9F6] border border-[#E2DFD7] rounded-lg focus:bg-white focus:border-[#3B38F5]"
                 />
               </div>
@@ -274,11 +288,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </label>
                 <input
                   id="admin-max-change"
-                  type="number"
-                  min={0}
-                  max={10000}
+                  type="text"
+                  inputMode="numeric"
                   value={maxChangeInput}
-                  onChange={(e) => setMaxChangeInput(e.target.value)}
+                  onChange={(e) => setMaxChangeInput(formatIntegerInput(e.target.value))}
+                  placeholder="0"
                   className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAF9F6] border border-[#E2DFD7] rounded-lg focus:bg-white focus:border-[#3B38F5]"
                 />
               </div>
@@ -287,8 +301,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
               type="button"
               disabled={busyKey !== null}
               onClick={() => {
-                const interval = BigInt(Math.max(0, Math.floor(Number(minIntervalInput || 0))));
-                const maxBps = Math.max(0, Math.min(10000, Math.floor(Number(maxChangeInput || 0))));
+                const interval = BigInt(stripCommas(minIntervalInput) || '0');
+                const maxBps = Math.max(0, Math.min(10000, Math.floor(Number(stripCommas(maxChangeInput) || 0))));
                 runAdminTx('limits', 'setRateLimits', (c) => c.setRateLimits(interval, maxBps));
               }}
               className="px-4 py-2 text-sm font-medium text-[#141414] bg-[#F6F5F1] hover:bg-[#EAE7DF] border border-[#E2DFD7] rounded-lg whitespace-nowrap cursor-pointer disabled:opacity-50"
@@ -309,7 +323,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               />
               <button
                 type="button"
-                disabled={busyKey !== null || !ethers.isAddress(newAdminInput.trim())}
+                disabled={busyKey !== null || !ethers.isAddress(newAdminInput.trim()) || isRevoked}
                 onClick={() =>
                   runAdminTx('admin', 'setAdmin', (c) => c.setAdmin(ethers.getAddress(newAdminInput.trim())), () => {
                     setNewAdminInput('');
@@ -320,6 +334,79 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 {busyKey === 'admin' ? 'Transferring…' : 'Set Admin'}
               </button>
             </div>
+          </div>
+
+          <div className="pt-5 border-t border-[#EAE7DF] space-y-3">
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold text-[#991B1B]">Revoke Ownership</h2>
+              <p className="text-xs text-[#5C5951]">
+                Calls <span className="font-mono text-[#141414]">setAdmin({shortenAddress(ZERO_ADDRESS, 6, 4)})</span> to
+                permanently renounce admin control and lock this pool&apos;s current parameters.
+              </p>
+            </div>
+
+            {isRevoked ? (
+              <p className="text-xs font-medium text-[#5C5951] bg-[#FAF9F6] border border-[#E2DFD7] rounded-lg px-3.5 py-2.5">
+                Ownership is already revoked. No wallet can administer this pool.
+              </p>
+            ) : !showRevokeConfirm ? (
+              <button
+                type="button"
+                disabled={busyKey !== null}
+                onClick={() => {
+                  setShowRevokeConfirm(true);
+                  setRevokeAck(false);
+                }}
+                className="px-4 py-2 text-sm font-medium text-[#991B1B] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] rounded-lg whitespace-nowrap cursor-pointer disabled:opacity-50"
+              >
+                Revoke Ownership
+              </button>
+            ) : (
+              <div className="p-4 bg-[#FEF2F2] border border-[#FECACA] rounded-lg space-y-3">
+                <label className="flex items-start gap-2.5 text-xs text-[#7F1D1D] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={revokeAck}
+                    onChange={(e) => setRevokeAck(e.target.checked)}
+                    className="mt-0.5 accent-[#DC2626] shrink-0"
+                  />
+                  <span>
+                    I understand this permanently sets the pool admin to the zero address and cannot be reversed.
+                  </span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busyKey !== null || !revokeAck}
+                    onClick={() =>
+                      runAdminTx(
+                        'revoke',
+                        'revoke ownership',
+                        (c) => c.setAdmin(ZERO_ADDRESS),
+                        () => {
+                          setShowRevokeConfirm(false);
+                          setRevokeAck(false);
+                        }
+                      )
+                    }
+                    className="px-4 py-2 text-sm font-medium text-white bg-[#DC2626] hover:bg-[#B91C1C] rounded-lg whitespace-nowrap cursor-pointer disabled:opacity-50"
+                  >
+                    {busyKey === 'revoke' ? 'Revoking…' : 'Confirm Revoke'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyKey !== null}
+                    onClick={() => {
+                      setShowRevokeConfirm(false);
+                      setRevokeAck(false);
+                    }}
+                    className="px-4 py-2 text-sm font-medium text-[#5C5951] hover:text-[#141414] bg-white border border-[#E2DFD7] rounded-lg whitespace-nowrap cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
@@ -364,8 +451,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     type="text"
                     inputMode="decimal"
                     value={addTokHumanRate}
-                    onChange={(e) => setAddTokHumanRate(e.target.value)}
-                    placeholder="e.g. 0.00032"
+                    onChange={(e) => setAddTokHumanRate(formatDecimalInput(e.target.value))}
+                    placeholder="e.g. 1,000,000"
                     className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAF9F6] border border-[#E2DFD7] rounded-lg focus:bg-white focus:border-[#3B38F5]"
                   />
                 </div>
@@ -378,7 +465,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     type="text"
                     inputMode="decimal"
                     value={addTokMinReserve}
-                    onChange={(e) => setAddTokMinReserve(e.target.value)}
+                    onChange={(e) => setAddTokMinReserve(formatDecimalInput(e.target.value))}
                     placeholder="0"
                     className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAF9F6] border border-[#E2DFD7] rounded-lg focus:bg-white focus:border-[#3B38F5]"
                   />
@@ -386,8 +473,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
 
               {computedAddRawRate !== null && computedAddRawRate > 0n && (
-                <p className="text-[11px] font-mono text-[#5C5951] break-all">
-                  Encoded raw rate: {computedAddRawRate.toString()}
+                <p className="text-[11px] font-mono text-[#5C5951] break-all tabular-nums">
+                  Encoded raw rate: {formatIntegerWithCommas(computedAddRawRate)}
                 </p>
               )}
 
@@ -452,7 +539,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       type="text"
                       inputMode="decimal"
                       value={updateHumanRate}
-                      onChange={(e) => setUpdateHumanRate(e.target.value)}
+                      onChange={(e) => setUpdateHumanRate(formatDecimalInput(e.target.value))}
                       placeholder="New human rate"
                       className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAF9F6] border border-[#E2DFD7] rounded-lg focus:bg-white focus:border-[#3B38F5]"
                     />
@@ -485,7 +572,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       type="text"
                       inputMode="decimal"
                       value={updateMinReserve}
-                      onChange={(e) => setUpdateMinReserve(e.target.value)}
+                      onChange={(e) => setUpdateMinReserve(formatDecimalInput(e.target.value))}
                       placeholder="0"
                       className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAF9F6] border border-[#E2DFD7] rounded-lg focus:bg-white focus:border-[#3B38F5]"
                     />

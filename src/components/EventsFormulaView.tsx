@@ -6,6 +6,8 @@ import {
   InkNetwork,
   ParsedEventRecord,
   PoolSnapshot,
+  formatDecimalInput,
+  formatIntegerWithCommas,
   formatRawAmount,
   humanRateToRawRate,
   quoteSwap,
@@ -135,7 +137,7 @@ export const EventsFormulaView: React.FC<EventsFormulaViewProps> = ({
                 type="text"
                 inputMode="decimal"
                 value={calcHumanRate}
-                onChange={(e) => setCalcHumanRate(e.target.value)}
+                onChange={(e) => setCalcHumanRate(formatDecimalInput(e.target.value))}
                 className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAF9F6] border border-[#E2DFD7] rounded-lg"
               />
             </div>
@@ -147,7 +149,7 @@ export const EventsFormulaView: React.FC<EventsFormulaViewProps> = ({
                 type="text"
                 inputMode="decimal"
                 value={calcAmountIn}
-                onChange={(e) => setCalcAmountIn(e.target.value)}
+                onChange={(e) => setCalcAmountIn(formatDecimalInput(e.target.value))}
                 className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-[#FAF9F6] border border-[#E2DFD7] rounded-lg"
               />
             </div>
@@ -157,7 +159,7 @@ export const EventsFormulaView: React.FC<EventsFormulaViewProps> = ({
             <div>
               <dt className="text-[#5C5951]">Encoded raw rate</dt>
               <dd className="font-mono text-[13px] text-[#141414] mt-0.5 break-all tabular-nums">
-                {rawRate !== null ? rawRate.toString() : '—'}
+                {rawRate !== null ? formatIntegerWithCommas(rawRate) : '—'}
               </dd>
             </div>
             <div>

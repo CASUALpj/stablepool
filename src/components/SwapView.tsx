@@ -9,6 +9,7 @@ import {
   InkNetwork,
   PoolSnapshot,
   extractErrorMessage,
+  formatDecimalInput,
   formatRawAmount,
   quoteSwap,
   rawRateToHumanRate,
@@ -269,7 +270,7 @@ export const SwapView: React.FC<SwapViewProps> = ({
                   type="button"
                   onClick={() => {
                     if (tokenIn) {
-                      setAmountInput(ethers.formatUnits(balanceIn, tokenIn.decimals));
+                      setAmountInput(formatDecimalInput(ethers.formatUnits(balanceIn, tokenIn.decimals)));
                     }
                   }}
                   className="font-mono tabular-nums hover:text-[#3B38F5] transition-colors cursor-pointer"
@@ -282,7 +283,7 @@ export const SwapView: React.FC<SwapViewProps> = ({
                   type="text"
                   inputMode="decimal"
                   value={amountInput}
-                  onChange={(e) => setAmountInput(e.target.value)}
+                  onChange={(e) => setAmountInput(formatDecimalInput(e.target.value))}
                   placeholder="0.00"
                   aria-label="Amount to swap in"
                   className="flex-1 min-w-0 bg-transparent text-2xl font-mono font-medium tabular-nums text-[#141414] placeholder:text-[#A9A59B] focus:outline-none"

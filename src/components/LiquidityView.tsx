@@ -10,6 +10,7 @@ import {
   PoolSnapshot,
   TokenMeta,
   extractErrorMessage,
+  formatDecimalInput,
   formatRawAmount,
   safeParseUnits,
   shortenAddress,
@@ -283,7 +284,9 @@ export const LiquidityView: React.FC<LiquidityViewProps> = ({
               <span>{action === 'deposit' ? 'Deposit amount' : 'Withdraw amount'}</span>
               <button
                 type="button"
-                onClick={() => setAmountInput(ethers.formatUnits(maxForAction, activeToken.meta.decimals))}
+                onClick={() =>
+                  setAmountInput(formatDecimalInput(ethers.formatUnits(maxForAction, activeToken.meta.decimals)))
+                }
                 className="font-mono tabular-nums hover:text-[#3B38F5] cursor-pointer"
               >
                 {action === 'deposit' ? 'Wallet' : 'Deposited'}:{' '}
@@ -295,7 +298,7 @@ export const LiquidityView: React.FC<LiquidityViewProps> = ({
                 type="text"
                 inputMode="decimal"
                 value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
+                onChange={(e) => setAmountInput(formatDecimalInput(e.target.value))}
                 placeholder="0.00"
                 className="flex-1 min-w-0 bg-transparent text-2xl font-mono font-medium tabular-nums text-[#141414] placeholder:text-[#A9A59B] focus:outline-none"
               />

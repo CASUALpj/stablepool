@@ -9,6 +9,7 @@ import {
   fetchAllowance,
   fetchBalance,
   fetchTokenMeta,
+  formatIntegerWithCommas,
   formatRawAmount,
   shortenAddress,
 } from './contracts';
@@ -315,10 +316,10 @@ export async function fetchRecentEvents(
             summary = `Clone ${shortenAddress(String(parsed.args.pool))} · Main ${shortenAddress(String(parsed.args.mainToken))} · Admin ${shortenAddress(String(parsed.args.admin))}`;
             break;
           case 'RateSet':
-            summary = `Token ${shortenAddress(String(parsed.args.token))} · Raw rate ${String(parsed.args.rate)}`;
+            summary = `Token ${shortenAddress(String(parsed.args.token))} · Raw rate ${formatIntegerWithCommas(BigInt(parsed.args.rate))}`;
             break;
           case 'RateLimitsSet':
-            summary = `Min interval ${String(parsed.args.minInterval)}s · Max change ${Number(parsed.args.maxChangeBps) / 100}%`;
+            summary = `Min interval ${formatIntegerWithCommas(BigInt(parsed.args.minInterval))}s · Max change ${Number(parsed.args.maxChangeBps) / 100}%`;
             break;
           case 'Deposited':
             summary = `${shortenAddress(String(parsed.args.user))} deposited ${formatRawAmount(BigInt(parsed.args.amount), 18, 6)} raw(18) of ${shortenAddress(String(parsed.args.token))}`;
@@ -327,13 +328,13 @@ export async function fetchRecentEvents(
             summary = `${shortenAddress(String(parsed.args.user))} withdrew ${formatRawAmount(BigInt(parsed.args.amount), 18, 6)} raw(18) of ${shortenAddress(String(parsed.args.token))}`;
             break;
           case 'Swapped':
-            summary = `${shortenAddress(String(parsed.args.user))} · ${shortenAddress(String(parsed.args.tokenIn))} → ${shortenAddress(String(parsed.args.tokenOut))} · Fee ${String(parsed.args.fee)} raw`;
+            summary = `${shortenAddress(String(parsed.args.user))} · ${shortenAddress(String(parsed.args.tokenIn))} → ${shortenAddress(String(parsed.args.tokenOut))} · Fee ${formatIntegerWithCommas(BigInt(parsed.args.fee))} raw`;
             break;
           case 'Paused':
             summary = parsed.args.paused ? 'Pool swaps paused' : 'Pool swaps resumed';
             break;
           case 'FeeUpdated':
-            summary = `Swap fee set to ${Number(parsed.args.feeBps)} bps (${(Number(parsed.args.feeBps) / 100).toFixed(2)}%)`;
+            summary = `Swap fee set to ${formatIntegerWithCommas(Number(parsed.args.feeBps))} bps (${(Number(parsed.args.feeBps) / 100).toFixed(2)}%)`;
             break;
           default:
             summary = parsed.name;

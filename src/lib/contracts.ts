@@ -153,6 +153,41 @@ export function shortenAddress(addr: string, start = 6, end = 4): string {
   return `${addr.slice(0, start)}…${addr.slice(-end)}`;
 }
 
+export function stripCommas(value: string): string {
+  return value.replace(/,/g, '');
+}
+
+export function formatIntegerWithCommas(value: bigint | number | string): string {
+  const str = typeof value === 'string' ? value : value.toString();
+  const cleaned = stripCommas(str).trim();
+  if (!cleaned) return '';
+  const isNeg = cleaned.startsWith('-');
+  const digits = isNeg ? cleaned.slice(1) : cleaned;
+  const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return isNeg ? `-${grouped}` : grouped;
+}
+
+export function formatDecimalInput(value: string): string {
+  const stripped = value.replace(/[^0-9.]/g, '');
+  if (!stripped) return '';
+  const dotIndex = stripped.indexOf('.');
+  if (dotIndex === -1) {
+    const normalized = stripped.replace(/^0+(?=\d)/, '');
+    return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  const intRaw = stripped.slice(0, dotIndex).replace(/^0+(?=\d)/, '');
+  const fracRaw = stripped.slice(dotIndex + 1).replace(/\./g, '');
+  const intGrouped = intRaw.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${intGrouped}.${fracRaw}`;
+}
+
+export function formatIntegerInput(value: string): string {
+  const digits = value.replace(/\D/g, '');
+  if (!digits) return '';
+  const normalized = digits.replace(/^0+(?=\d)/, '');
+  return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
 export function formatRawAmount(value: bigint, decimals: number, maxFraction = 6): string {
   const formatted = ethers.formatUnits(value, decimals);
   const [whole, frac] = formatted.split('.');
@@ -163,7 +198,7 @@ export function formatRawAmount(value: bigint, decimals: number, maxFraction = 6
 }
 
 export function safeParseUnits(value: string, decimals: number): bigint | null {
-  const cleaned = value.trim();
+  const cleaned = stripCommas(value).trim();
   if (!cleaned) return null;
   if (!/^\d*\.?\d*$/.test(cleaned) || cleaned === '.') return null;
   try {
@@ -212,7 +247,7 @@ export function humanRateToRawRate(
   mainDecimals: number,
   compDecimals: number
 ): bigint | null {
-  const cleaned = humanMainPerComp.trim();
+  const cleaned = stripCommas(humanMainPerComp).trim();
   if (!cleaned || !/^\d*\.?\d*$/.test(cleaned) || cleaned === '.') return null;
   const exponent = 18 + mainDecimals - compDecimals;
   if (exponent < 0) return null;
@@ -258,7 +293,8 @@ export function formatDuration(seconds: bigint | number): string {
   }
   const h = Math.floor(s / 3600);
   const remM = Math.floor((s % 3600) / 60);
-  return remM ? `${h}h ${remM}m` : `${h}h`;
+  const hStr = formatIntegerWithCommas(h);
+  return remM ? `${hStr}h ${remM}m` : `${hStr}h`;
 }
 
 export function extractErrorMessage(err: unknown): string {
